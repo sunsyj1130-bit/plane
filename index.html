@@ -140,7 +140,7 @@ footer a{color:var(--dim)}
   </main>
 
   <footer>
-    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap, CARTO. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 2)
+    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 3)
   </footer>
 </div>
 
@@ -368,11 +368,11 @@ function fillSheet(){
 /* ---------- 지도 ---------- */
 const MAP={m:null,me:null,circle:null,mk:new Map()};
 function planeIcon(rot,hot){return L.divIcon({className:'plane-ico',iconSize:[30,30],iconAnchor:[15,15],
-  html:`<div style="transform:rotate(${rot}deg)"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 1.5c.8 0 1.3 1 1.3 2.4v5.3l8.2 4.8v2.1l-8.2-2.5v4.6l2.4 1.8v1.7L12 20.6l-3.7 1.1V20l2.4-1.8v-4.6l-8.2 2.5V14l8.2-4.8V3.9c0-1.4.5-2.4 1.3-2.4z" fill="${hot?'#ffc65c':'#7cc4ff'}" stroke="#07142b" stroke-width=".8"/></svg></div>`});}
+  html:`<div style="transform:rotate(${rot}deg)"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 1.5c.8 0 1.3 1 1.3 2.4v5.3l8.2 4.8v2.1l-8.2-2.5v4.6l2.4 1.8v1.7L12 20.6l-3.7 1.1V20l2.4-1.8v-4.6l-8.2 2.5V14l8.2-4.8V3.9c0-1.4.5-2.4 1.3-2.4z" fill="${hot?'#ff8c00':'#1565c0'}" stroke="#ffffff" stroke-width="1"/></svg></div>`});}
 function initMap(){
   if(MAP.m||typeof L==='undefined') return;
   MAP.m=L.map('map',{zoomControl:true,attributionControl:true}).setView([me.lat,me.lng],10);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:18,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(MAP.m);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자'}).addTo(MAP.m);
   MAP.me=L.circleMarker([me.lat,me.lng],{radius:7,color:'#fff',weight:2,fillColor:'#7be3a5',fillOpacity:1}).addTo(MAP.m).bindTooltip('나',{permanent:true,direction:'top',className:'lbl'});
   MAP.circle=L.circle([me.lat,me.lng],{radius:+$('radius').value*1000,color:'#7cc4ff',weight:1,fillOpacity:.04,dashArray:'4 6'}).addTo(MAP.m);
   fitRadius();
