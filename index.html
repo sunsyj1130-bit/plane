@@ -140,7 +140,7 @@ footer a{color:var(--dim)}
   </main>
 
   <footer>
-    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 5초마다 받아 와요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap, CARTO. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 1)
+    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap, CARTO. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 2)
   </footer>
 </div>
 
@@ -241,30 +241,44 @@ async function pumpRoute(){
 }
 
 /* ---------- 자료 받기 ---------- */
+/* 비행기 자료 서버(adsb.lol, adsb.fi)는 웹 앱에서 바로 받는 걸 막아 두어서,
+   무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 받아요. 위치는 약 1km 단위로만 보내요. */
+const LOL=(la,lo,nm)=>`https://api.adsb.lol/v2/point/${la}/${lo}/${nm}`;
+const FI=(la,lo,nm)=>`https://opendata.adsb.fi/api/v2/lat/${la}/lon/${lo}/dist/${nm}`;
 const SRC=[
-  {name:'adsb.lol',url:(la,lo,nm)=>`https://api.adsb.lol/v2/point/${la.toFixed(4)}/${lo.toFixed(4)}/${nm}`,list:j=>j.ac},
-  {name:'adsb.fi',url:(la,lo,nm)=>`https://opendata.adsb.fi/api/v2/lat/${la.toFixed(4)}/lon/${lo.toFixed(4)}/dist/${nm}`,list:j=>j.aircraft||j.ac}
+  {name:'adsb.lol',url:(a,b,n)=>'https://r.jina.ai/'+LOL(a,b,n)},
+  {name:'adsb.fi',url:(a,b,n)=>'https://api.allorigins.win/raw?url='+encodeURIComponent(FI(a,b,n)+'?t='+Date.now())},
+  {name:'adsb.fi',url:(a,b,n)=>'https://r.jina.ai/'+FI(a,b,n)},
+  {name:'adsb.lol',url:LOL},
+  {name:'adsb.fi',url:FI}
 ];
+function parseFeed(txt){
+  const i=txt.indexOf('{'), k=txt.lastIndexOf('}'); if(i<0||k<i) throw new Error('no json');
+  const j=JSON.parse(txt.slice(i,k+1)); const arr=j.ac||j.aircraft; if(!Array.isArray(arr)) throw new Error('no list');
+  let now=+j.now||Date.now(); if(now<1e12) now*=1000; return {arr,now};
+}
 let srcI=0, planes=[], lastOk=0, fails=0, polling=false, pollT=null;
 async function poll(now){
   if(polling) return; polling=true; clearTimeout(pollT);
   const km=+$('radius').value, nm=Math.min(250,Math.ceil(km/KT)+2);
+  const la=me.lat.toFixed(2), lo=me.lng.toFixed(2);
   let ok=false;
   for(let k=0;k<SRC.length&&!ok;k++){
     const s=SRC[(srcI+k)%SRC.length];
     try{
-      const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),9000);
-      const r=await fetch(s.url(me.lat,me.lng,nm),{signal:ctl.signal,cache:'no-store'}); clearTimeout(to);
+      const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),12000);
+      const r=await fetch(s.url(la,lo,nm),{signal:ctl.signal}); 
       if(!r.ok) throw new Error(r.status);
-      const j=await r.json(); const arr=s.list(j)||[]; const t0=Date.now();
-      planes=arr.filter(a=>isFinite(a.lat)&&isFinite(a.lon)).map(a=>({...a,_t:t0-(a.seen_pos||0)*1000}));
+      const {arr,now:feedNow}=parseFeed(await r.text()); clearTimeout(to);
+      if(Date.now()-feedNow>90000) throw new Error('old');
+      planes=arr.filter(a=>isFinite(a.lat)&&isFinite(a.lon)).map(a=>({...a,_t:feedNow-(a.seen_pos||0)*1000}));
       srcI=(srcI+k)%SRC.length; ok=true; lastOk=Date.now(); fails=0;
       $('live').classList.remove('bad'); $('liveTxt').textContent='실시간 · '+s.name;
     }catch(e){}
   }
   if(!ok){fails++; $('live').classList.add('bad'); $('liveTxt').textContent='연결이 끊겼어요, 다시 시도 중';}
   polling=false; render();
-  pollT=setTimeout(poll, document.hidden?30000:(ok?5000:Math.min(30000,5000*fails)));
+  pollT=setTimeout(poll, document.hidden?30000:(ok?6000:Math.min(30000,6000*fails)));
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) poll(); });
 $('radius').onchange=()=>{ if(MAP.m){MAP.circle.setRadius(+$('radius').value*1000); fitRadius();} poll(); };
@@ -274,7 +288,7 @@ $('hideGround').onchange=()=>render();
 function nowState(a,t){
   const ground=a.alt_baro==='ground';
   let lat=a.lat,lng=a.lon;
-  const dt=clamp((t-a._t)/1000,0,30), heading=isFinite(a.track)?a.track:(isFinite(a.true_heading)?a.true_heading:null);
+  const dt=clamp((t-a._t)/1000,0,60), heading=isFinite(a.track)?a.track:(isFinite(a.true_heading)?a.true_heading:null);
   if(!ground&&isFinite(a.gs)&&heading!=null&&dt>0) [lat,lng]=moveBy(lat,lng,heading,a.gs*KT*1000/3600*dt);
   const altFt=ground?0:(isFinite(a.alt_geom)?a.alt_geom:(isFinite(a.alt_baro)?a.alt_baro:null));
   const altM=altFt==null?null:altFt*FT;
