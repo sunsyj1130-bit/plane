@@ -1,20 +1,21 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>diag</title>
 <pre id="o">running…</pre>
 <script>
+const L='https://api.adsb.lol/v2/point/35.50/128.75/27';
 const U=[
- ['lol','https://api.adsb.lol/v2/point/35.5038/128.7464/27'],
- ['lolv2ll','https://api.adsb.lol/v2/lat/35.5038/lon/128.7464/dist/27'],
- ['fi','https://opendata.adsb.fi/api/v2/lat/35.5038/lon/128.7464/dist/27'],
- ['fiv3','https://opendata.adsb.fi/api/v3/lat/35.5038/lon/128.7464/dist/27'],
- ['live','https://api.airplanes.live/v2/point/35.5038/128.7464/27'],
- ['adsbone','https://api.adsb.one/v2/point/35.5038/128.7464/27'],
- ['db','https://api.adsbdb.com/v0/callsign/KAL1501'],
+ ['lol-direct',L],
+ ['corsproxy.io','https://corsproxy.io/?url='+encodeURIComponent(L)],
+ ['allorigins','https://api.allorigins.win/raw?url='+encodeURIComponent(L)],
+ ['codetabs','https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(L)],
+ ['corseu','https://cors.eu.org/'+L],
+ ['thingproxy','https://thingproxy.freeboard.io/fetch/'+L],
+ ['fi-corsproxy','https://corsproxy.io/?url='+encodeURIComponent('https://opendata.adsb.fi/api/v2/lat/35.50/lon/128.75/dist/27')],
  ['osky','https://opensky-network.org/api/states/all?lamin=35&lomin=128&lamax=36&lomax=129.5']];
 const o=document.getElementById('o');let out=[];
 (async()=>{for(const [n,u] of U){let line=n+': ';
- try{const c=new AbortController();const t=setTimeout(()=>c.abort(),12000);const r=await fetch(u,{signal:c.signal});clearTimeout(t);const txt=await r.text();line+='CORS OK '+r.status+' len='+txt.length+' '+txt.slice(0,80).replace(/\s+/g,' ');}
+ try{const c=new AbortController();const t=setTimeout(()=>c.abort(),25000);const r=await fetch(u,{signal:c.signal});clearTimeout(t);const txt=await r.text();line+='CORS OK '+r.status+' len='+txt.length+' '+txt.slice(0,80).replace(/\s+/g,' ');}
  catch(e){line+='ERR '+e.name+' '+e.message;
-  try{const c=new AbortController();const t=setTimeout(()=>c.abort(),12000);const r=await fetch(u,{mode:'no-cors',signal:c.signal});clearTimeout(t);line+=' | no-cors reachable ('+r.type+')';}catch(e2){line+=' | no-cors ERR '+e2.name;}}
+  try{const c=new AbortController();const t=setTimeout(()=>c.abort(),25000);const r=await fetch(u,{mode:'no-cors',signal:c.signal});clearTimeout(t);line+=' | no-cors reachable ('+r.type+')';}catch(e2){line+=' | no-cors ERR '+e2.name;}}
  out.push(line);o.textContent=out.join('\n');}
  out.push('DONE');o.textContent=out.join('\n');})();
 </script>
