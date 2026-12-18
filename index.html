@@ -140,7 +140,7 @@ footer a{color:var(--dim)}
   </main>
 
   <footer>
-    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 4)
+    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 5)
   </footer>
 </div>
 
@@ -274,7 +274,8 @@ async function poll(now){
       if(!r.ok) throw new Error(r.status);
       const {arr,now:feedNow}=parseFeed(await r.text()); clearTimeout(to);
       if(Date.now()-feedNow>90000) throw new Error('old');
-      planes=arr.filter(a=>isFinite(a.lat)&&isFinite(a.lon)).map(a=>({...a,_t:feedNow-(a.seen_pos||0)*1000}));
+      const recv=Date.now(), age=clamp(recv-feedNow,0,6000); // 폰 시계가 어긋나도 위치가 멀리 튀지 않게, 받은 시각 기준으로 계산
+      planes=arr.filter(a=>isFinite(a.lat)&&isFinite(a.lon)).map(a=>({...a,_t:recv-age-(a.seen_pos||0)*1000}));
       srcI=(srcI+k)%SRC.length; ok=true; lastOk=Date.now(); fails=0;
       $('live').classList.remove('bad'); $('liveTxt').textContent='실시간 · '+s.name;
     }catch(e){}
