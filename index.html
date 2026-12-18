@@ -140,7 +140,7 @@ footer a{color:var(--dim)}
   </main>
 
   <footer>
-    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 3)
+    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 4)
   </footer>
 </div>
 
@@ -156,6 +156,9 @@ footer a{color:var(--dim)}
     <button class="pill" id="declMinus" type="button" aria-label="방향 보정 왼쪽">◀ 보정</button>
     <span class="pill" id="declVal" style="background:rgba(2,10,24,.65)">-8°</span>
     <button class="pill" id="declPlus" type="button" aria-label="방향 보정 오른쪽">보정 ▶</button>
+    <button class="pill" id="fovMinus" type="button" aria-label="화각 좁게">화각 −</button>
+    <span class="pill" id="fovVal" style="background:rgba(2,10,24,.65)">70°</span>
+    <button class="pill" id="fovPlus" type="button" aria-label="화각 넓게">+</button>
   </div>
 </div>
 
@@ -431,7 +434,8 @@ function blend(o,n,k){
   let r=unit(o.r.map((v,i)=>v+(n.r[i]-v)*k)); const d=dot(r,f); r=unit(r.map((v,i)=>v-f[i]*d));
   return {f,r,u:cross(r,f)};
 }
-const AR={on:false,sensor:false,absSeen:false,yaw:0,pitch:35,b:basisYP(0,35),decl:-8,W:0,H:0,f:300,hits:[]};
+const AR={on:false,sensor:false,absSeen:false,yaw:0,pitch:35,b:basisYP(0,35),decl:-8,L:70,W:0,H:0,f:300,hits:[]};
+try{const l=parseFloat(localStorage.getItem('plane.fov')); if(isFinite(l)&&l>=40&&l<=100) AR.L=l;}catch(e){}
 try{const d=parseFloat(localStorage.getItem('plane.decl')); if(isFinite(d)) AR.decl=d;}catch(e){}
 function onOrient(e){
   if(!AR.on||e.beta==null||e.gamma==null) return;
@@ -445,8 +449,8 @@ function onOrient(e){
 let sensorBound=false;
 function bindSensors(){ if(sensorBound) return; sensorBound=true;
   addEventListener('deviceorientationabsolute',onOrient,true); addEventListener('deviceorientation',onOrient,true); }
-function sizeAR(){const c=$('arCv'),dpr=Math.min(devicePixelRatio||1,2); AR.W=innerWidth; AR.H=innerHeight; c.width=AR.W*dpr; c.height=AR.H*dpr; c.getContext('2d').setTransform(dpr,0,0,dpr,0,0); AR.f=(AR.W/2)/Math.tan(31*rad);}
-function showDecl(){$('declVal').textContent=(AR.decl>0?'+':'')+AR.decl+'°';}
+function sizeAR(){const c=$('arCv'),dpr=Math.min(devicePixelRatio||1,2); AR.W=innerWidth; AR.H=innerHeight; c.width=AR.W*dpr; c.height=AR.H*dpr; c.getContext('2d').setTransform(dpr,0,0,dpr,0,0); AR.f=(Math.max(AR.W,AR.H)/2)/Math.tan(AR.L/2*rad);}
+function showDecl(){$('declVal').textContent=(AR.decl>0?'+':'')+AR.decl+'°'; $('fovVal').textContent=AR.L+'°';}
 function openAR(){
   AR.on=true; AR.sensor=false; AR.absSeen=false; $('ar').hidden=false; sizeAR(); showDecl(); $('arStatus').textContent='센서 확인 중';
   const v=visiblePlanes(Date.now()); if(v.length){AR.yaw=v[0].s.az; AR.pitch=clamp(v[0].s.el||20,0,70); AR.b=basisYP(AR.yaw,AR.pitch);}
@@ -459,11 +463,13 @@ function openAR(){
 function closeAR(){AR.on=false; camOff(); $('ar').hidden=true; $('arBtn').focus();}
 $('arBtn').onclick=openAR; $('arClose').onclick=closeAR;
 $('declMinus').onclick=()=>{AR.decl-=1; showDecl(); try{localStorage.setItem('plane.decl',AR.decl);}catch(e){}};
+$('fovMinus').onclick=()=>{AR.L=Math.max(40,AR.L-2); sizeAR(); showDecl(); try{localStorage.setItem('plane.fov',AR.L);}catch(e){}};
+$('fovPlus').onclick=()=>{AR.L=Math.min(100,AR.L+2); sizeAR(); showDecl(); try{localStorage.setItem('plane.fov',AR.L);}catch(e){}};
 $('declPlus').onclick=()=>{AR.decl+=1; showDecl(); try{localStorage.setItem('plane.decl',AR.decl);}catch(e){}};
 addEventListener('resize',()=>{ if(AR.on) sizeAR(); });
 let camStream=null;
 async function camOn(){
-  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}); const v=$('arVid'); v.srcObject=camStream; v.hidden=false; await v.play().catch(()=>{}); $('camBtn').textContent='카메라 끄기';}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false}); const v=$('arVid'); v.srcObject=camStream; v.hidden=false; await v.play().catch(()=>{}); $('camBtn').textContent='카메라 끄기';}
   catch(e){toast('카메라를 켤 수 없어요. 카메라 권한을 확인해 주세요.');}
 }
 function camOff(){ if(camStream){camStream.getTracks().forEach(t=>t.stop()); camStream=null;} $('arVid').hidden=true; $('camBtn').textContent='카메라 켜기'; }
