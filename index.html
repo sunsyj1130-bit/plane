@@ -153,13 +153,14 @@ footer a{color:var(--dim)}
   </main>
 
   <footer>
-    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 7)
+    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 8)
   </footer>
 </div>
 
 <div id="ar" hidden>
   <video id="arVid" playsinline muted autoplay hidden></video>
   <canvas id="arCv"></canvas>
+  <canvas id="arMini" width="320" height="320" style="position:absolute;left:10px;top:max(64px,calc(env(safe-area-inset-top) + 52px));width:132px;height:132px;pointer-events:none"></canvas>
   <div class="ar-top">
     <span id="arStatus">센서 확인 중</span>
     <button class="pill" id="arClose" type="button" style="background:rgba(2,10,24,.65)">닫기</button>
@@ -583,6 +584,18 @@ function calStep(t,tg,B,p,vis){
   else{ AR.cy=clamp(AR.cy+my*.6,-45,45); AR.cp=clamp(AR.cp+mp*.6,-25,25); AR.calTxt=`자동 보정 중 · 방위 ${AR.cy>=0?'+':''}${AR.cy.toFixed(1)}° 높이 ${AR.cp>=0?'+':''}${AR.cp.toFixed(1)}°`; }
   AR.det=[]; if(AR.sensor) $('arStatus').textContent='나침반 연결됨 · '+AR.calTxt;
 }
+function drawMini(B,vis,tg){
+  const c=$('arMini'), g=c.getContext('2d'), W=c.width, C=W/2, Rr=C-30;
+  const yaw=(Math.atan2(B.f[0],B.f[1])/rad+360)%360; g.clearRect(0,0,W,W);
+  g.fillStyle='rgba(2,10,24,.62)'; g.beginPath(); g.arc(C,C,C-2,0,6.283); g.fill();
+  g.strokeStyle='rgba(255,255,255,.3)'; g.lineWidth=2; [1,.5].forEach(k=>{g.beginPath(); g.arc(C,C,Rr*k,0,6.283); g.stroke();});
+  const half=AR.L/2*(Math.min(AR.W,AR.H)/Math.max(AR.W,AR.H)>0?1:1);
+  g.fillStyle='rgba(123,227,165,.18)'; g.beginPath(); g.moveTo(C,C); g.arc(C,C,Rr,(-90-AR.L*.28)*rad,(-90+AR.L*.28)*rad); g.closePath(); g.fill();
+  [['북',0,'#ff8a8a'],['동',90,'#cfe0ff'],['남',180,'#cfe0ff'],['서',270,'#cfe0ff']].forEach(([n,az,col])=>{const a=(az-yaw)*rad; g.fillStyle=col; g.font='bold 30px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(n,C+(Rr+15)*Math.sin(a),C-(Rr+15)*Math.cos(a));});
+  vis.forEach(o=>{const s=o.s; if(s.el==null||s.el<0) return; const a=(s.az-yaw)*rad, r=Rr*(1-s.el/90), x=C+r*Math.sin(a), y=C-r*Math.cos(a);
+    g.fillStyle=o===tg?'#ffc65c':'#7cc4ff'; g.beginPath(); g.arc(x,y,o===tg?11:7,0,6.283); g.fill();});
+  g.fillStyle='#7be3a5'; g.beginPath(); g.moveTo(C,C-16); g.lineTo(C+9,C+6); g.lineTo(C-9,C+6); g.closePath(); g.fill();
+}
 function frameAR(){
   if(!AR.on) return;
   const g=$('arCv').getContext('2d'), B=corrB(AR.b), W=AR.W, H=AR.H, t=Date.now();
@@ -599,7 +612,7 @@ function frameAR(){
   [['북',0],['북동',45],['동',90],['남동',135],['남',180],['남서',225],['서',270],['북서',315]].forEach(([n,az])=>{const p=proj(enu(az,0),B); if(p){g.fillStyle='#7be3a5'; g.fillText(n,p[0],p[1]-8);}});
   const zp=proj([0,0,1],B); if(zp){g.fillStyle='rgba(255,255,255,.5)'; g.font='13px sans-serif'; g.fillText('머리 위',zp[0],zp[1]);}
   // 비행기
-  AR.hits=[]; const vis=visiblePlanes(t); const tg=(sel&&vis.find(o=>o.a.hex===sel))||vis[0]||null;
+  AR.hits=[]; const vis=visiblePlanes(t); const tg=(sel&&vis.find(o=>o.a.hex===sel))||vis[0]||null; drawMini(B,vis,tg);
   vis.forEach((o,i)=>{const s=o.s; if(s.el==null) return;
     const v=enu(s.az,s.el), p=proj(v,B);
     if(!p||p[0]<-40||p[0]>W+40||p[1]<-40||p[1]>H+40) return;
