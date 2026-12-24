@@ -140,7 +140,7 @@ footer a{color:var(--dim)}
   </main>
 
   <footer>
-    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 5)
+    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 6)
   </footer>
 </div>
 
@@ -168,6 +168,7 @@ footer a{color:var(--dim)}
     <div class="route" id="shRoute"></div>
     <div style="font-size:13px;color:var(--dim)" id="shSub"></div>
     <div class="grid" id="shGrid"></div>
+    <button class="btn" id="shSky" type="button" style="margin-top:12px;width:100%">하늘에서 찾기 (방위 자동 탐색)</button>
   </div>
 </div>
 <div id="toast" role="status"></div>
@@ -366,6 +367,7 @@ function fillSheet(){
     ['오르내림',isFinite(a.baro_rate)?(Math.abs(a.baro_rate)<300?'수평 비행':(a.baro_rate>0?'올라가는 중':'내려가는 중')):'-'],
     ['신호',`${Math.round((Date.now()-a._t)/1000)}초 전`]
   ];
+  $('shSky').hidden=AR.on;
   $('shGrid').innerHTML=cells.map(c=>`<div>${c[0]}<b>${c[1]}</b></div>`).join('');
 }
 
@@ -454,7 +456,7 @@ function sizeAR(){const c=$('arCv'),dpr=Math.min(devicePixelRatio||1,2); AR.W=in
 function showDecl(){$('declVal').textContent=(AR.decl>0?'+':'')+AR.decl+'°'; $('fovVal').textContent=AR.L+'°';}
 function openAR(){
   AR.on=true; AR.sensor=false; AR.absSeen=false; $('ar').hidden=false; sizeAR(); showDecl(); $('arStatus').textContent='센서 확인 중';
-  const v=visiblePlanes(Date.now()); if(v.length){AR.yaw=v[0].s.az; AR.pitch=clamp(v[0].s.el||20,0,70); AR.b=basisYP(AR.yaw,AR.pitch);}
+  const v=visiblePlanes(Date.now()), t0=(sel&&v.find(o=>o.a.hex===sel))||v[0]; AR.cy=0; AR.cp=0; AR.det=[]; AR.calTxt=''; if(t0){AR.yaw=t0.s.az; AR.pitch=clamp(t0.s.el||20,0,70); AR.b=basisYP(AR.yaw,AR.pitch);}
   let askP=null;
   try{ if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function') askP=DeviceOrientationEvent.requestPermission(); }catch(e){}
   const go=()=>{bindSensors(); setTimeout(()=>{ if(AR.on&&!AR.sensor) $('arStatus').textContent=(window.isSecureContext?'센서 신호가 없어요':'https 주소가 아니라 센서가 막혀요')+' · 손가락으로 끌어서 둘러보세요'; },2500);};
@@ -462,7 +464,7 @@ function openAR(){
   requestAnimationFrame(frameAR);
 }
 function closeAR(){AR.on=false; camOff(); $('ar').hidden=true; $('arBtn').focus();}
-$('arBtn').onclick=openAR; $('arClose').onclick=closeAR;
+$('arBtn').onclick=openAR; $('shSky').onclick=()=>{ if(!AR.on) openAR(); }; $('arClose').onclick=closeAR;
 $('declMinus').onclick=()=>{AR.decl-=1; showDecl(); try{localStorage.setItem('plane.decl',AR.decl);}catch(e){}};
 $('fovMinus').onclick=()=>{AR.L=Math.max(40,AR.L-2); sizeAR(); showDecl(); try{localStorage.setItem('plane.fov',AR.L);}catch(e){}};
 $('fovPlus').onclick=()=>{AR.L=Math.min(100,AR.L+2); sizeAR(); showDecl(); try{localStorage.setItem('plane.fov',AR.L);}catch(e){}};
@@ -485,9 +487,58 @@ $('camBtn').onclick=()=>camStream?camOff():camOn();
   c.addEventListener('pointercancel',()=>{drag=null;});
 })();
 function proj(v,B){const z=dot(v,B.f); if(z<=0.02) return null; return [AR.W/2+AR.f*dot(v,B.r)/z,AR.H/2-AR.f*dot(v,B.u)/z,z];}
+/* ---------- 방위 자동 보정 ---------- */
+// 나침반이 틀어져 있어도, 카메라에 비행기 불빛(작은 점)이 잡히면 예상 위치와 비교해 스스로 맞춘다.
+AR.cy=0; AR.cp=0; AR.det=[]; AR.calTxt=''; AR.calT=0;
+function corrB(B){
+  let f=B.f,r=B.r,u=B.u;
+  if(AR.cp){const c=Math.cos(AR.cp*rad),n=Math.sin(AR.cp*rad); const f2=f.map((v,i)=>v*c+u[i]*n), u2=u.map((v,i)=>v*c-f[i]*n); f=f2; u=u2;}
+  if(AR.cy){const c=Math.cos(AR.cy*rad),n=Math.sin(AR.cy*rad); const R=v=>[v[0]*c+v[1]*n,-v[0]*n+v[1]*c,v[2]]; f=R(f); r=R(r); u=R(u);}
+  return {f,r,u};
+}
+function detectBlob(d,w,h){ // RGBA 조각에서 가장 뚜렷한 작은 점(밝은 점·어두운 점)을 찾는다
+  const n=w*h, I=new Float64Array((w+1)*(h+1));
+  for(let y=0;y<h;y++){let row=0; for(let x=0;x<w;x++){const i=(y*w+x)*4; row+=.299*d[i]+.587*d[i+1]+.114*d[i+2]; I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+row;}}
+  const box=(x,y,r)=>{const x0=Math.max(0,x-r),y0=Math.max(0,y-r),x1=Math.min(w,x+r+1),y1=Math.min(h,y+r+1); return (I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0])/((x1-x0)*(y1-y0));};
+  const D=new Float32Array(n); let sum=0,sq=0,cnt=0;
+  for(let y=6;y<h-6;y++)for(let x=6;x<w-6;x++){const v=box(x,y,1)-box(x,y,5); D[y*w+x]=v; sum+=v; sq+=v*v; cnt++;}
+  if(!cnt) return null; const sd=Math.sqrt(Math.max(0,sq/cnt-(sum/cnt)**2));
+  let best=0,bx=-1,by=-1;
+  for(let y=6;y<h-6;y++)for(let x=6;x<w-6;x++){const a=Math.abs(D[y*w+x]); if(a>best){best=a;bx=x;by=y;}}
+  if(bx<0||best<Math.max(18,5*sd)) return null;
+  let big=0; for(let y=Math.max(6,by-6);y<Math.min(h-6,by+7);y++)for(let x=Math.max(6,bx-6);x<Math.min(w-6,bx+7);x++) if(Math.abs(D[y*w+x])>best*.5) big++;
+  if(big>30) return null; // 구름 가장자리·해·큰 불빛은 제외
+  return {x:bx+.5,y:by+.5,score:best/Math.max(sd,1)};
+}
+const calCv=document.createElement('canvas'); let calCx=null;
+function calStep(t,tg,B,p,vis){
+  if(!camStream||t-AR.calT<200) return; const vd=$('arVid'); if(vd.readyState<2||!vd.videoWidth) return;
+  AR.calT=t; const s=tg.s; if(s.el==null||s.el<8||s.ground) return;
+  const W=AR.W,H=AR.H, R=Math.min(220,Math.min(W,H)*.55);
+  // 헷갈리지 않게: 찾는 구역 안에 다른 비행기가 또 있으면 건너뜀
+  for(const o of vis){ if(o===tg||o.s.el==null) continue; const q=proj(enu(o.s.az,o.s.el),B); if(q&&Math.hypot(q[0]-p[0],q[1]-p[1])<R*1.3) return; }
+  const x0=Math.max(0,p[0]-R),y0=Math.max(0,p[1]-R),x1=Math.min(W,p[0]+R),y1=Math.min(H,p[1]+R); if(x1-x0<60||y1-y0<60) return;
+  const vw=vd.videoWidth,vh=vd.videoHeight, sc=Math.max(W/vw,H/vh), ox=(W-vw*sc)/2, oy=(H-vh*sc)/2;
+  const cw=Math.round((x1-x0)/3), ch=Math.round((y1-y0)/3); calCv.width=cw; calCv.height=ch; calCx=calCx||calCv.getContext('2d',{willReadFrequently:true});
+  try{ calCx.drawImage(vd,(x0-ox)/sc,(y0-oy)/sc,(x1-x0)/sc,(y1-y0)/sc,0,0,cw,ch); }catch(e){return;}
+  const bl=detectBlob(calCx.getImageData(0,0,cw,ch).data,cw,ch); if(!bl) return;
+  const sx=x0+bl.x*(x1-x0)/cw, sy=y0+bl.y*(y1-y0)/ch;
+  const dm=unit([0,1,2].map(i=>B.f[i]*AR.f+B.r[i]*(sx-W/2)+B.u[i]*(H/2-sy)));
+  const azM=(Math.atan2(dm[0],dm[1])/rad+360)%360, elM=Math.asin(clamp(dm[2],-1,1))/rad;
+  const ry=((s.az-azM+540)%360)-180, rp=s.el-elM;
+  if(Math.hypot(ry,rp)>25) return;
+  AR.det.push({t,ry,rp}); AR.det=AR.det.filter(d=>t-d.t<5000).slice(-12);
+  if(AR.det.length<6) return;
+  const med=a=>{const b=a.slice().sort((x,y)=>x-y); return b[b.length>>1];}, my=med(AR.det.map(d=>d.ry)), mp=med(AR.det.map(d=>d.rp));
+  const dev=Math.max(...AR.det.map(d=>Math.hypot(d.ry-my,d.rp-mp)));
+  if(dev>3){ AR.det=AR.det.slice(-3); return; }   // 점이 제각각이면 믿지 않음
+  if(Math.hypot(my,mp)<0.7){ AR.calTxt='자동 보정 완료 (비행기 확인)'; }
+  else{ AR.cy=clamp(AR.cy+my*.6,-45,45); AR.cp=clamp(AR.cp+mp*.6,-25,25); AR.calTxt=`자동 보정 중 · 방위 ${AR.cy>=0?'+':''}${AR.cy.toFixed(1)}° 높이 ${AR.cp>=0?'+':''}${AR.cp.toFixed(1)}°`; }
+  AR.det=[]; if(AR.sensor) $('arStatus').textContent='나침반 연결됨 · '+AR.calTxt;
+}
 function frameAR(){
   if(!AR.on) return;
-  const g=$('arCv').getContext('2d'), B=AR.b, W=AR.W, H=AR.H, t=Date.now();
+  const g=$('arCv').getContext('2d'), B=corrB(AR.b), W=AR.W, H=AR.H, t=Date.now();
   g.clearRect(0,0,W,H);
   if(!camStream){const gr=g.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#03122e'); gr.addColorStop(1,'#0b2a5a'); g.fillStyle=gr; g.fillRect(0,0,W,H);}
   // 지평선과 높이 눈금
@@ -501,11 +552,11 @@ function frameAR(){
   [['북',0],['북동',45],['동',90],['남동',135],['남',180],['남서',225],['서',270],['북서',315]].forEach(([n,az])=>{const p=proj(enu(az,0),B); if(p){g.fillStyle='#7be3a5'; g.fillText(n,p[0],p[1]-8);}});
   const zp=proj([0,0,1],B); if(zp){g.fillStyle='rgba(255,255,255,.5)'; g.font='13px sans-serif'; g.fillText('머리 위',zp[0],zp[1]);}
   // 비행기
-  AR.hits=[]; const vis=visiblePlanes(t); let off=null;
+  AR.hits=[]; const vis=visiblePlanes(t); const tg=(sel&&vis.find(o=>o.a.hex===sel))||vis[0]||null;
   vis.forEach((o,i)=>{const s=o.s; if(s.el==null) return;
     const v=enu(s.az,s.el), p=proj(v,B);
-    if(!p||p[0]<-40||p[0]>W+40||p[1]<-40||p[1]>H+40){ if(!off&&s.el>0) off={o,v}; return; }
-    const hot=i===0||o.a.hex===sel; const sz=clamp(26-s.d/4000,10,26);
+    if(!p||p[0]<-40||p[0]>W+40||p[1]<-40||p[1]>H+40) return;
+    const hot=o===tg; const sz=clamp(26-s.d/4000,10,26);
     // 진행 방향: 조금 앞 위치를 투영해 화면상 각도 계산
     let ang=0; if(s.heading!=null&&!s.ground){const [la2,lo2]=moveBy(s.lat,s.lng,s.heading,1500); const d2=dist(me.lat,me.lng,la2,lo2); const p2=proj(enu(bearing(me.lat,me.lng,la2,lo2),elevAngle(d2,s.altM)),B); if(p2) ang=Math.atan2(p2[0]-p[0],-(p2[1]-p[1]));}
     g.save(); g.translate(p[0],p[1]); g.rotate(ang); g.fillStyle=hot?'#ffc65c':'#7cc4ff'; g.shadowColor=g.fillStyle; g.shadowBlur=12;
@@ -516,13 +567,18 @@ function frameAR(){
     g.fillText(`${fmtKm(s.d)} · ${altText(s)}`,p[0]+sz+4,p[1]+12);
     AR.hits.push({x:p[0],y:p[1],hex:o.a.hex});
   });
-  // 화면 밖 가장 가까운 비행기 안내 화살표
-  if(off&&!AR.hits.length){
-    const v=off.v, x=dot(v,B.r), y=dot(v,B.u); const a=Math.atan2(x,y);
-    const cx=W/2+Math.sin(a)*Math.min(W,H)*.36, cy=H/2-Math.cos(a)*Math.min(W,H)*.36;
-    g.save(); g.translate(cx,cy); g.rotate(a); g.fillStyle='#ffc65c'; g.beginPath(); g.moveTo(0,-18); g.lineTo(13,10); g.lineTo(-13,10); g.closePath(); g.fill(); g.restore();
-    g.fillStyle='#ffc65c'; g.font='bold 14px sans-serif'; g.textAlign='center';
-    g.fillText(`${planeName(off.o.a)} 이쪽으로`,cx,cy+30);
+  // 찾는 비행기(지도에서 고른 것, 없으면 가장 가까운 것) 안내: 화면 안이면 고리, 밖이면 화살표와 각도
+  if(tg&&tg.s.el!=null){
+    const s=tg.s, v=enu(s.az,s.el), p=proj(v,B), onS=p&&p[0]>30&&p[0]<W-30&&p[1]>90&&p[1]<H-90;
+    if(onS){ g.strokeStyle='#ffc65c'; g.lineWidth=2.5; g.beginPath(); g.arc(p[0],p[1],36,0,6.283); g.stroke(); calStep(t,tg,B,p,vis); }
+    else{
+      const x=dot(v,B.r), y=dot(v,B.u), z=dot(v,B.f), a=Math.atan2(x,y);
+      const cx=W/2+Math.sin(a)*Math.min(W,H)*.36, cy=H/2-Math.cos(a)*Math.min(W,H)*.36;
+      g.save(); g.translate(cx,cy); g.rotate(a); g.fillStyle='#ffc65c'; g.beginPath(); g.moveTo(0,-18); g.lineTo(13,10); g.lineTo(-13,10); g.closePath(); g.fill(); g.restore();
+      g.fillStyle='#ffc65c'; g.font='bold 14px sans-serif'; g.textAlign='center';
+      g.fillText(`${planeName(tg.o.a)} 이쪽으로`,cx,cy+30);
+      g.font='12px sans-serif'; g.fillText(z<=0.02?'뒤쪽이에요 · 몸을 돌려 보세요':`${x>=0?'오른쪽':'왼쪽'} ${Math.abs(Math.round(Math.atan2(x,z)/rad))}° · ${y>=0?'위':'아래'} ${Math.abs(Math.round(Math.atan2(y,z)/rad))}°`,cx,cy+48);
+    }
   }
   if(!vis.length){g.fillStyle='#cfe0ff'; g.font='15px sans-serif'; g.textAlign='center'; g.fillText('지금 반경 안에 비행기가 없어요',W/2,H/2);}
   // 가운데 조준점
