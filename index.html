@@ -464,7 +464,7 @@ function openAR(){
   requestAnimationFrame(frameAR);
 }
 function closeAR(){AR.on=false; camOff(); $('ar').hidden=true; $('arBtn').focus();}
-$('arBtn').onclick=openAR; $('shSky').onclick=()=>{ if(!AR.on) openAR(); }; $('arClose').onclick=closeAR;
+$('arBtn').onclick=openAR; $('shSky').onclick=()=>{ $('sheet').hidden=true; if(!AR.on) openAR(); }; $('arClose').onclick=closeAR;
 $('declMinus').onclick=()=>{AR.decl-=1; showDecl(); try{localStorage.setItem('plane.decl',AR.decl);}catch(e){}};
 $('fovMinus').onclick=()=>{AR.L=Math.max(40,AR.L-2); sizeAR(); showDecl(); try{localStorage.setItem('plane.fov',AR.L);}catch(e){}};
 $('fovPlus').onclick=()=>{AR.L=Math.min(100,AR.L+2); sizeAR(); showDecl(); try{localStorage.setItem('plane.fov',AR.L);}catch(e){}};
@@ -576,7 +576,7 @@ function frameAR(){
       const cx=W/2+Math.sin(a)*Math.min(W,H)*.36, cy=H/2-Math.cos(a)*Math.min(W,H)*.36;
       g.save(); g.translate(cx,cy); g.rotate(a); g.fillStyle='#ffc65c'; g.beginPath(); g.moveTo(0,-18); g.lineTo(13,10); g.lineTo(-13,10); g.closePath(); g.fill(); g.restore();
       g.fillStyle='#ffc65c'; g.font='bold 14px sans-serif'; g.textAlign='center';
-      g.fillText(`${planeName(tg.o.a)} 이쪽으로`,cx,cy+30);
+      g.fillText(`${planeName(tg.a)} 이쪽으로`,cx,cy+30);
       g.font='12px sans-serif'; g.fillText(z<=0.02?'뒤쪽이에요 · 몸을 돌려 보세요':`${x>=0?'오른쪽':'왼쪽'} ${Math.abs(Math.round(Math.atan2(x,z)/rad))}° · ${y>=0?'위':'아래'} ${Math.abs(Math.round(Math.atan2(y,z)/rad))}°`,cx,cy+48);
     }
   }
