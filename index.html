@@ -57,7 +57,16 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 .badge.g{background:rgba(124,196,255,.16);color:var(--sky)}
 .badge.l{background:rgba(255,255,255,.1);color:var(--dim)}
 .empty{padding:30px 20px;text-align:center;color:var(--dim);font-size:14px;line-height:1.6}
-#map{flex:1;min-height:60vh;margin:0 16px 16px;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+#mapw{position:relative;flex:1;min-height:60vh;margin:0 16px 16px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0b1830}
+#map{position:absolute;transform-origin:50% 50%;will-change:transform}
+.leaflet-tooltip{rotate:var(--hd,0deg)}
+.mapov{position:absolute;z-index:1200;pointer-events:none}
+#cmp{right:10px;top:10px;width:46px;height:46px;border-radius:50%;background:rgba(7,20,43,.8);border:1px solid var(--line)}
+#cmp i{position:absolute;inset:0;transition:none}
+#cmp b{position:absolute;left:50%;top:2px;transform:translateX(-50%);font-size:12px;color:#ff8a8a;font-style:normal}
+#meArrow{left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px}
+.hubtn{position:absolute;z-index:1200;left:10px;top:10px;border:1px solid var(--line);background:rgba(7,20,43,.85);color:var(--ink);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700}
+.hubtn2{display:block;margin:6px auto 10px;position:static;background:#16305f}
 .plane-ico{background:none;border:none}
 .plane-ico div{transform-origin:50% 50%}
 .leaflet-container{background:#0b1830}
@@ -129,18 +138,22 @@ footer a{color:var(--dim)}
 
   <main>
     <section class="panel on" id="pList"><ul id="list"></ul></section>
-    <section class="panel" id="pMap"><div id="map"></div></section>
+    <section class="panel" id="pMap"><div id="mapw"><div id="map"></div>
+      <svg id="meArrow" class="mapov" viewBox="-30 -30 60 60"><g id="meArrowG"><path d="M0-26 L9-8 L0-12 L-9-8Z" fill="#7be3a5" stroke="#04122a" stroke-width="1.5"/></g></svg>
+      <div id="cmp" class="mapov"><i id="cmpI"><svg viewBox="-23 -23 46 46" width="46" height="46"><path d="M0-17 L5 0 L-5 0Z" fill="#ff8a8a"/><path d="M0 17 L5 0 L-5 0Z" fill="#9fb4d6"/></svg></i><b id="cmpN">N</b></div>
+      <button class="hubtn" id="huBtn" type="button">헤딩업</button></div></section>
     <section class="panel" id="pSky">
       <div class="skybox">
         <canvas id="radar" width="680" height="680" aria-label="내 위치 중심 레이더"></canvas>
-        <p>가운데가 내 위치, 위쪽이 북쪽이에요. 안쪽 원일수록 머리 위에 가까워요.<br>폰을 하늘로 들면 그 방향에 있는 비행기가 화면에 보여요.</p>
+        <p>가운데가 내 위치예요. 헤딩업이면 위쪽이 내가 보는 방향, 북쪽 위면 위쪽이 북쪽이에요. 안쪽 원일수록 머리 위에 가까워요.<br>폰을 하늘로 들면 그 방향에 있는 비행기가 화면에 보여요.</p>
+        <button class="btn hubtn hubtn2" id="huBtn2" type="button">헤딩업</button>
         <button class="btn" id="arBtn" type="button">폰을 하늘에 비춰 보기</button>
       </div>
     </section>
   </main>
 
   <footer>
-    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 6)
+    비행기 위치는 전 세계 자원봉사 수신기가 모은 무료 자료(<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, 안 될 때는 <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>)를 무료 중계 서비스(r.jina.ai, allorigins)를 거쳐 6초마다 받아 와요. 중계 서비스에는 내 위치가 약 1km 단위로만 전달돼요. 출발·도착 공항은 <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>의 참고 자료라 실제와 다를 수 있어요. 군용기나 위치 신호를 끈 비행기는 안 보일 수 있어요. 지도 © OpenStreetMap 기여자. 위치는 내 폰에만 저장돼요. (비행기 어디 버전 7)
   </footer>
 </div>
 
@@ -375,15 +388,43 @@ function fillSheet(){
 const MAP={m:null,me:null,circle:null,mk:new Map()};
 function planeIcon(rot,hot){return L.divIcon({className:'plane-ico',iconSize:[30,30],iconAnchor:[15,15],
   html:`<div style="transform:rotate(${rot}deg)"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 1.5c.8 0 1.3 1 1.3 2.4v5.3l8.2 4.8v2.1l-8.2-2.5v4.6l2.4 1.8v1.7L12 20.6l-3.7 1.1V20l2.4-1.8v-4.6l-8.2 2.5V14l8.2-4.8V3.9c0-1.4.5-2.4 1.3-2.4z" fill="${hot?'#ff8c00':'#1565c0'}" stroke="#ffffff" stroke-width="1"/></svg></div>`});}
+/* ---------- 헤딩업 (내가 보는 방향이 위) ---------- */
+let HD=0, HDok=false, HU=true;
+try{ if(localStorage.getItem('plane.hu')==='0') HU=false; }catch(e){}
+const angDiff=(a,b)=>((a-b+540)%360)-180;
+function layoutMap(){
+  const w=$('mapw'); if(!w||!MAP.m) return; const W=w.clientWidth,H=w.clientHeight, D=Math.ceil(Math.hypot(W,H));
+  const m=$('map'); m.style.width=D+'px'; m.style.height=D+'px'; m.style.left=(W-D)/2+'px'; m.style.top=(H-D)/2+'px';
+  MAP.m.invalidateSize(); MAP.pad=[Math.round((D-W)/2)+10,Math.round((D-H)/2)+10];
+}
+function applyHU(){
+  const m=$('map'); if(m) m.style.transform=HU?`rotate(${-HD}deg)`:'none';
+  document.documentElement.style.setProperty('--hd',HU?HD+'deg':'0deg');
+  const ci=$('cmpI'); if(ci){ ci.style.transform=`rotate(${-HD}deg)`; $('cmpN').style.display='none'; }
+  const g=$('meArrowG'); if(g) g.setAttribute('transform',`rotate(${HU?0:HD})`);
+  const t=(HU?'헤딩업 · 보는 방향이 위':'북쪽 위 · 눌러서 전환')+(HDok?'':' (센서 대기)');
+  [$('huBtn'),$('huBtn2')].forEach(b=>{ if(b) b.textContent=t; });
+  if(MAP.m){ if(HU){MAP.m.dragging.disable();} else {MAP.m.dragging.enable();} }
+}
+function setHeading(h){
+  if(!HDok){HD=h; HDok=true;} else HD=(HD+angDiff(h,HD)*0.25+360)%360;
+  const now=performance.now(); if(now-(setHeading.t||0)<50) return; setHeading.t=now;
+  applyHU(); if($('pSky').classList.contains('on')) drawRadar(Date.now());
+}
+function toggleHU(){ HU=!HU; try{localStorage.setItem('plane.hu',HU?'1':'0');}catch(e){} startCompass(); applyHU(); if(MAP.m&&!HU) fitRadius(); if($('pSky').classList.contains('on')) drawRadar(Date.now()); }
+function startCompass(){
+  try{ if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){ DeviceOrientationEvent.requestPermission().then(r=>{ if(r==='granted') bindSensors(); }).catch(()=>bindSensors()); return; } }catch(e){}
+  bindSensors();
+}
 function initMap(){
   if(MAP.m||typeof L==='undefined') return;
-  MAP.m=L.map('map',{zoomControl:true,attributionControl:true}).setView([me.lat,me.lng],10);
+  MAP.m=L.map('map',{zoomControl:true,attributionControl:true,touchZoom:'center',doubleClickZoom:'center',scrollWheelZoom:'center'}).setView([me.lat,me.lng],10);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자'}).addTo(MAP.m);
   MAP.me=L.circleMarker([me.lat,me.lng],{radius:7,color:'#fff',weight:2,fillColor:'#7be3a5',fillOpacity:1}).addTo(MAP.m).bindTooltip('나',{permanent:true,direction:'top',className:'lbl'});
   MAP.circle=L.circle([me.lat,me.lng],{radius:+$('radius').value*1000,color:'#7cc4ff',weight:1,fillOpacity:.04,dashArray:'4 6'}).addTo(MAP.m);
-  fitRadius();
+  layoutMap(); fitRadius(); applyHU(); startCompass();
 }
-function fitRadius(){ if(MAP.m) MAP.m.fitBounds(MAP.circle.getBounds(),{padding:[10,10]}); }
+function fitRadius(){ if(MAP.m) MAP.m.fitBounds(MAP.circle.getBounds(),{padding:MAP.pad||[10,10]}); }
 function drawMap(t){
   if(!MAP.m) return; const vis=visiblePlanes(t); const seen=new Set();
   vis.forEach((o,i)=>{const a=o.a,s=o.s; seen.add(a.hex); let mk=MAP.mk.get(a.hex); const rot=s.heading||0;
@@ -404,12 +445,15 @@ function drawRadar(t){
   [1,2/3,1/3].forEach(k=>{g.beginPath(); g.arc(C,C,Rr*k,0,6.283); g.stroke();});
   g.beginPath(); g.moveTo(C-Rr,C); g.lineTo(C+Rr,C); g.moveTo(C,C-Rr); g.lineTo(C,C+Rr); g.stroke();
   g.fillStyle='#a9bcdc'; g.font='26px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
-  g.fillText('북',C,16); g.fillText('남',C,W-16); g.fillText('동',W-16,C); g.fillText('서',16,C);
+  const off=HU?HD:0; const R2=(az)=>(az-off)*rad;
+  [['북',0],['동',90],['남',180],['서',270]].forEach(([n,az])=>{const a=R2(az), rr=Rr+18; g.fillStyle=az===0?'#ff8a8a':'#a9bcdc'; g.fillText(n,C+rr*Math.sin(a),C-rr*Math.cos(a));});
+  g.fillStyle='#a9bcdc';
+  if(HU){ g.fillStyle='#7be3a5'; g.beginPath(); g.moveTo(C,C-34); g.lineTo(C+10,C-14); g.lineTo(C-10,C-14); g.closePath(); g.fill(); }
   g.font='18px sans-serif'; g.fillText('지평선',C+Rr*.82,C-Rr*.82+6); g.fillText('60°',C+8,C-Rr/3-12); g.fillText('30°',C+8,C-Rr*2/3-12);
   // 하늘 위치(올려다볼 각도) 기준 극좌표: 가운데=머리 위
   visiblePlanes(t).forEach((o,i)=>{const s=o.s; if(s.el==null||s.el<0) return;
-    const r=Rr*(1-s.el/90), x=C+r*Math.sin(s.az*rad), y=C-r*Math.cos(s.az*rad);
-    g.save(); g.translate(x,y); g.rotate((s.heading||0)*rad);
+    const r=Rr*(1-s.el/90), x=C+r*Math.sin(R2(s.az)), y=C-r*Math.cos(R2(s.az));
+    g.save(); g.translate(x,y); g.rotate(((s.heading||0)-off)*rad);
     g.fillStyle=i===0?'#ffc65c':'#7cc4ff'; g.beginPath(); g.moveTo(0,-14); g.lineTo(9,10); g.lineTo(0,5); g.lineTo(-9,10); g.closePath(); g.fill(); g.restore();
     g.fillStyle='#eef4ff'; g.font='18px sans-serif'; g.textAlign='left'; g.fillText(planeName(o.a),x+14,y-4);
   });
@@ -417,7 +461,7 @@ function drawRadar(t){
 }
 $('radar').addEventListener('click',e=>{
   const c=$('radar'), b=c.getBoundingClientRect(), k=c.width/b.width, px=(e.clientX-b.left)*k, py=(e.clientY-b.top)*k, W=c.width, C=W/2, Rr=W/2-34;
-  let best=null,bd=50; visiblePlanes(Date.now()).forEach(o=>{const s=o.s; if(s.el==null||s.el<0) return; const r=Rr*(1-s.el/90), x=C+r*Math.sin(s.az*rad), y=C-r*Math.cos(s.az*rad); const d=Math.hypot(x-px,y-py); if(d<bd){bd=d;best=o.a.hex;}});
+  let best=null,bd=50; visiblePlanes(Date.now()).forEach(o=>{const s=o.s; if(s.el==null||s.el<0) return; const r=Rr*(1-s.el/90), x=C+r*Math.sin((s.az-(HU?HD:0))*rad), y=C-r*Math.cos((s.az-(HU?HD:0))*rad); const d=Math.hypot(x-px,y-py); if(d<bd){bd=d;best=o.a.hex;}});
   if(best) openSheet(best);
 });
 
@@ -441,11 +485,13 @@ const AR={on:false,sensor:false,absSeen:false,yaw:0,pitch:35,b:basisYP(0,35),dec
 try{const l=parseFloat(localStorage.getItem('plane.fov')); if(isFinite(l)&&l>=40&&l<=100) AR.L=l;}catch(e){}
 try{const d=parseFloat(localStorage.getItem('plane.decl')); if(isFinite(d)) AR.decl=d;}catch(e){}
 function onOrient(e){
-  if(!AR.on||e.beta==null||e.gamma==null) return;
+  if(e.beta==null||e.gamma==null) return;
   let a;
   if(typeof e.webkitCompassHeading==='number') a=360-(e.webkitCompassHeading+AR.decl);
   else{ if(e.type==='deviceorientationabsolute') AR.absSeen=true; else if(AR.absSeen) return; if(e.alpha==null) return; a=e.alpha-AR.decl; }
   const nb=basisSensor(a*rad,e.beta*rad,e.gamma*rad);
+  { const f=nb.f, u=nb.u, v=Math.abs(f[2])<0.7?f:u; if(Math.hypot(v[0],v[1])>0.2) setHeading((Math.atan2(v[0],v[1])/rad+360)%360); }
+  if(!AR.on) return;
   AR.b=AR.sensor?blend(AR.b,nb,0.25):nb;
   if(!AR.sensor){AR.sensor=true; $('arStatus').textContent='나침반 연결됨 · 비행기를 누르면 자세히 보여요';}
 }
@@ -464,6 +510,7 @@ function openAR(){
   requestAnimationFrame(frameAR);
 }
 function closeAR(){AR.on=false; camOff(); $('ar').hidden=true; $('arBtn').focus();}
+$('huBtn').onclick=toggleHU; $('huBtn2').onclick=toggleHU; addEventListener('resize',()=>{ if(MAP.m){layoutMap();} });
 $('arBtn').onclick=openAR; $('shSky').onclick=()=>{ $('sheet').hidden=true; if(!AR.on) openAR(); }; $('arClose').onclick=closeAR;
 $('declMinus').onclick=()=>{AR.decl-=1; showDecl(); try{localStorage.setItem('plane.decl',AR.decl);}catch(e){}};
 $('fovMinus').onclick=()=>{AR.L=Math.max(40,AR.L-2); sizeAR(); showDecl(); try{localStorage.setItem('plane.fov',AR.L);}catch(e){}};
@@ -590,7 +637,7 @@ function frameAR(){
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p));
-  if(b.dataset.p==='pMap'){initMap(); setTimeout(()=>{MAP.m&&MAP.m.invalidateSize(); drawMap(Date.now());},60);}
+  if(b.dataset.p==='pMap'){initMap(); setTimeout(()=>{MAP.m&&(layoutMap(),fitRadius()); drawMap(Date.now());},60);}
 });
 
 /* 부드럽게 움직이기: 1초마다 화면 갱신 */
